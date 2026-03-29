@@ -1,0 +1,39 @@
+{
+  "name": "bugbot",
+  "version": "0.1.0",
+  "description": "Autonomous AI QA agent \u2014 finds bugs in your web app",
+  "bin": {
+    "bugbot": "./dist/cli.js"
+  },
+  "main": "./dist/cli.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node src/cli.ts",
+    "test": "vitest run",
+    "test:e2e": "tsx tests/fixtures/buggy-app/server.ts & sleep 2 && playwright test; kill %1",
+    "fixture": "tsx tests/fixtures/buggy-app/server.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "chalk": "^5.3.0",
+    "commander": "^12.0.0",
+    "js-tiktoken": "^1.0.15",
+    "micromatch": "^4.0.8",
+    "openai": "^4.0.0",
+    "ora": "^8.0.1",
+    "playwright": "^1.50.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.0",
+    "@types/micromatch": "^4.0.9",
+    "@types/node": "^20.0.0",
+    "express": "^4.18.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.3.0",
+    "vitest": "^1.0.0"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}

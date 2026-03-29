@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.gstack/
+bugbot-report-*/
+*.log
+.env
+.env.local
