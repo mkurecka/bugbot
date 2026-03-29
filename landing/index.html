@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BugBot — AI QA Agent that finds bugs before users do</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #0f0f1a;
+      --bg3: #13131f;
+      --surface: #16162a;
+      --surface2: #1c1c30;
+      --border: #2a2a45;
+      --border2: #3a3a5c;
+      --text: #e8e8f0;
+      --text2: #9090b0;
+      --text3: #5a5a80;
+      --indigo: #6366f1;
+      --indigo2: #818cf8;
+      --indigo-dim: #1e1e3f;
+      --green: #22c55e;
+      --green-dim: #052e16;
+      --red: #ef4444;
+      --red-dim: #1f0202;
+      --yellow: #eab308;
+      --yellow-dim: #1c1400;
+      --orange: #f97316;
+      --orange-dim: #1c0900;
+      --terminal-green: #00ff88;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* NAV */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem; height: 60px;
+      background: rgba(10,10,15,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 1.1rem; color: var(--text);
+      text-decoration: none;
+    }
+    .nav-logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--indigo), #a855f7);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 2rem; }
+    .nav-links a { color: var(--text2); text-decoration: none; font-size: 0.9rem; transition: color .2s; }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      background: var(--indigo); color: white;
+      padding: 8px 18px; border-radius: var(--radius-sm);
+      text-decoration: none; font-size: 0.875rem; font-weight: 600;
+      transition: background .2s, transform .1s;
+    }
+    .nav-cta:hover { background: var(--indigo2); transform: translateY(-1px); }
+
+    /* HERO */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 100px 2rem 80px;
+      position: relative; overflow: hidden;
+    }
+    .hero-grid {
+      position: absolute; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 20%, black 40%, transparent 100%);
+    }
+    .hero-glow {
+      position: absolute; top: -20%; left: 50%; transform: translateX(-50%);
+      width: 800px; height: 600px;
+      background: radial-gradient(ellipse, rgba(99,102,241,0.15) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    .hero-content { position: relative; z-index: 1; text-align: center; max-width: 860px; }
+
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--indigo-dim); border: 1px solid rgba(99,102,241,0.3);
+      color: var(--indigo2); padding: 6px 14px; border-radius: 100px;
+      font-size: 0.8rem; font-weight: 600; margin-bottom: 2rem;
+      letter-spacing: 0.5px; text-transform: uppercase;
+    }
+    .hero-badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--terminal-green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+
+    h1 {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -0.03em; margin-bottom: 1.5rem;
+    }
+    h1 span {
+      background: linear-gradient(135deg, var(--indigo2), #a855f7, #ec4899);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-sub {
+      font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+      color: var(--text2); max-width: 600px; margin: 0 auto 2.5rem;
+    }
+
+    .hero-actions { display: flex; align-items: center; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-bottom: 4rem; }
+
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--indigo); color: white;
+      padding: 14px 28px; border-radius: var(--radius);
+      font-size: 1rem; font-weight: 700; text-decoration: none;
+      transition: all .2s; border: 1px solid transparent;
+    }
+    .btn-primary:hover { background: var(--indigo2); transform: translateY(-2px); box-shadow: 0 8px 30px rgba(99,102,241,.4); }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface); color: var(--text);
+      padding: 14px 28px; border-radius: var(--radius);
+      font-size: 1rem; font-weight: 600; text-decoration: none;
+      border: 1px solid var(--border2); transition: all .2s;
+    }
+    .btn-secondary:hover { background: var(--surface2); border-color: var(--indigo); transform: translateY(-2px); }
+
+    /* TERMINAL */
+    .terminal {
+      background: #0d0d1a; border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      max-width: 680px; margin: 0 auto;
+      box-shadow: 0 24px 80px rgba(0,0,0,.8), 0 0 0 1px rgba(99,102,241,.1);
+    }
+    .terminal-bar {
+      background: #1a1a2e; padding: 12px 16px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+    .dot-red { background: #ff5f57; }
+    .dot-yellow { background: #febc2e; }
+    .dot-green { background: #28c840; }
+    .terminal-title { flex: 1; text-align: center; font-size: 0.75rem; color: var(--text3); }
+    .terminal-body { padding: 20px; font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace; font-size: 0.85rem; line-height: 1.8; }
+    .t-prompt { color: var(--indigo2); }
+    .t-cmd { color: var(--text); }
+    .t-comment { color: var(--text3); }
+    .t-ok { color: var(--terminal-green); }
+    .t-warn { color: var(--yellow); }
+    .t-err { color: var(--red); }
+    .t-info { color: var(--indigo2); }
+    .t-dim { color: var(--text3); }
+    .t-bar { display: block; margin: 4px 0; }
+    .t-sep { border-top: 1px solid var(--border); margin: 12px 0; }
+
+    /* SOCIAL PROOF */
+    .stats-strip {
+      background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 2rem; display: flex; align-items: center; justify-content: center; gap: 4rem; flex-wrap: wrap;
+    }
+    .stat-item { text-align: center; }
+    .stat-num { font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1; }
+    .stat-num span { color: var(--indigo2); }
+    .stat-label { font-size: 0.8rem; color: var(--text2); margin-top: 4px; }
+
+    /* SECTION */
+    section { padding: 100px 2rem; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .section-label { color: var(--indigo2); font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 1rem; }
+    .section-title { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; margin-bottom: 1rem; }
+    .section-sub { color: var(--text2); font-size: 1.1rem; max-width: 560px; }
+
+    /* HOW IT WORKS */
+    .how { background: var(--bg2); }
+    .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2px; margin-top: 4rem; }
+    .step {
+      background: var(--bg3); padding: 2.5rem;
+      position: relative;
+    }
+    .step:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+    .step:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+    .step-num {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+      color: var(--indigo2); margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px;
+    }
+    .step-num::before {
+      content: attr(data-num);
+      width: 28px; height: 28px; border-radius: 50%;
+      background: var(--indigo-dim); border: 1px solid rgba(99,102,241,.3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.75rem; color: var(--indigo2);
+    }
+    .step h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.75rem; }
+    .step p { color: var(--text2); font-size: 0.95rem; line-height: 1.7; }
+    .step-icon { font-size: 2rem; margin-bottom: 1.5rem; }
+
+    /* FEATURES */
+    .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-top: 4rem; }
+    .feature-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 2rem;
+      transition: border-color .2s, transform .2s;
+    }
+    .feature-card:hover { border-color: var(--indigo); transform: translateY(-3px); }
+    .feature-icon { font-size: 1.5rem; margin-bottom: 1rem; }
+    .feature-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .feature-card p { color: var(--text2); font-size: 0.9rem; line-height: 1.6; }
+
+    /* BUGS DEMO */
+    .bugs-section { background: var(--bg2); }
+    .bug-cards { display: flex; flex-direction: column; gap: 1px; margin-top: 3rem; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+    .bug-card {
+      background: var(--surface);
+      padding: 1.25rem 1.5rem;
+      display: flex; align-items: flex-start; gap: 1.25rem;
+      transition: background .15s;
+    }
+    .bug-card:hover { background: var(--surface2); }
+    .bug-severity {
+      padding: 4px 10px; border-radius: 6px;
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase; white-space: nowrap; flex-shrink: 0; margin-top: 2px;
+    }
+    .sev-critical { background: var(--red-dim); color: var(--red); border: 1px solid rgba(239,68,68,.2); }
+    .sev-high { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(249,115,22,.2); }
+    .sev-medium { background: var(--yellow-dim); color: var(--yellow); border: 1px solid rgba(234,179,8,.2); }
+    .sev-low { background: rgba(99,102,241,.08); color: var(--indigo2); border: 1px solid rgba(99,102,241,.15); }
+    .bug-id { font-size: 0.7rem; color: var(--text3); font-family: monospace; margin-bottom: 4px; }
+    .bug-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 4px; }
+    .bug-desc { color: var(--text2); font-size: 0.85rem; }
+    .bug-category { font-size: 0.75rem; color: var(--text3); margin-top: 6px; }
+
+    /* REPORT PREVIEW */
+    .report-preview {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    }
+    .report-topbar {
+      background: #1a1a2e; padding: 14px 20px;
+      display: flex; align-items: center; gap: 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .report-topbar-logo { font-weight: 700; color: var(--indigo2); font-size: 0.9rem; }
+    .report-topbar-url { color: var(--text2); flex: 1; font-family: monospace; font-size: 0.75rem; }
+    .bug-count-chip { background: var(--red); color: white; padding: 3px 10px; border-radius: 100px; font-weight: 700; font-size: 0.75rem; }
+    .report-meta { padding: 1.5rem; display: flex; gap: 2rem; border-bottom: 1px solid var(--border); }
+    .meta-item { text-align: center; }
+    .meta-val { font-size: 1.5rem; font-weight: 700; }
+    .meta-lbl { font-size: 0.7rem; color: var(--text2); text-transform: uppercase; letter-spacing: .5px; }
+    .report-body { padding: 1rem; display: flex; flex-direction: column; gap: 1px; }
+
+    /* PRICING */
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-top: 4rem; }
+    .pricing-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 2.5rem; position: relative;
+    }
+    .pricing-card.featured {
+      border-color: var(--indigo); background: linear-gradient(180deg, rgba(99,102,241,.06) 0%, var(--surface) 100%);
+    }
+    .pricing-badge {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+      background: var(--indigo); color: white;
+      padding: 4px 16px; border-radius: 100px; font-size: 0.75rem; font-weight: 700;
+    }
+    .pricing-name { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .pricing-price { font-size: 3rem; font-weight: 800; line-height: 1; margin: 1rem 0; }
+    .pricing-price sup { font-size: 1.5rem; vertical-align: top; margin-top: 8px; }
+    .pricing-price sub { font-size: 1rem; font-weight: 400; color: var(--text2); }
+    .pricing-desc { color: var(--text2); font-size: 0.9rem; margin-bottom: 2rem; }
+    .pricing-features { list-style: none; margin-bottom: 2.5rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .pricing-features li { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .pricing-features li::before { content: '✓'; color: var(--green); font-weight: 700; flex-shrink: 0; }
+    .pricing-features li.dim { color: var(--text3); }
+    .pricing-features li.dim::before { content: '—'; color: var(--text3); }
+    .btn-pricing {
+      display: block; text-align: center; padding: 12px;
+      border-radius: var(--radius-sm); font-weight: 700; font-size: 0.9rem;
+      text-decoration: none; transition: all .2s;
+    }
+    .btn-pricing-primary { background: var(--indigo); color: white; }
+    .btn-pricing-primary:hover { background: var(--indigo2); transform: translateY(-2px); }
+    .btn-pricing-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+    .btn-pricing-secondary:hover { border-color: var(--indigo); transform: translateY(-2px); }
+
+    /* CTA */
+    .cta-section { background: var(--bg2); text-align: center; }
+    .cta-box {
+      background: linear-gradient(135deg, var(--indigo-dim), rgba(168,85,247,.1));
+      border: 1px solid rgba(99,102,241,.3);
+      border-radius: 20px; padding: 5rem 3rem;
+      position: relative; overflow: hidden;
+    }
+    .cta-box::before {
+      content: ''; position: absolute; top: -50%; left: 50%; transform: translateX(-50%);
+      width: 600px; height: 300px;
+      background: radial-gradient(ellipse, rgba(99,102,241,.15) 0%, transparent 70%);
+    }
+    .cta-box h2 { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 800; line-height: 1.2; margin-bottom: 1rem; position: relative; }
+    .cta-box p { color: var(--text2); font-size: 1.1rem; margin-bottom: 2.5rem; position: relative; }
+    .cta-command {
+      display: inline-flex; align-items: center; gap: 12px;
+      background: var(--bg3); border: 1px solid var(--border2);
+      padding: 16px 24px; border-radius: var(--radius);
+      font-family: monospace; font-size: 1.1rem;
+      margin-bottom: 2.5rem; position: relative;
+    }
+    .cta-command .prompt { color: var(--text3); }
+    .cta-command .cmd-text { color: var(--terminal-green); }
+    .copy-btn {
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--text2); padding: 4px 10px; border-radius: 6px;
+      font-size: 0.75rem; cursor: pointer; font-family: sans-serif;
+      transition: all .2s;
+    }
+    .copy-btn:hover { background: var(--indigo-dim); color: var(--indigo2); border-color: var(--indigo); }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 3rem 2rem; text-align: center; color: var(--text3); font-size: 0.85rem;
+    }
+    footer a { color: var(--text2); text-decoration: none; }
+    footer a:hover { color: var(--indigo2); }
+
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+      .nav-links { display: none; }
+      .stats-strip { gap: 2rem; }
+      .step:first-child, .step:last-child { border-radius: 0; }
+      .steps { gap: 1px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon">🐛</div>
+    BugBot
+  </a>
+  <div class="nav-links">
+    <a href="#how">How it works</a>
+    <a href="#features">Features</a>
+    <a href="#pricing">Pricing</a>
+    <a href="https://github.com/mkurecka/bugbot" target="_blank">GitHub</a>
+  </div>
+  <a href="https://github.com/mkurecka/bugbot" class="nav-cta">Get started free →</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-grid"></div>
+  <div class="hero-glow"></div>
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="hero-badge-dot"></span>
+      Open source · Zero cost with Claude CLI
+    </div>
+    <h1>Find bugs<br><span>before your users do</span></h1>
+    <p class="hero-sub">
+      BugBot is an AI QA agent that crawls your web app, detects bugs with an LLM,
+      and generates evidence reports with screenshots — in one command.
+    </p>
+    <div class="hero-actions">
+      <a href="https://github.com/mkurecka/bugbot" class="btn-primary">
+        <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.746 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+        Star on GitHub
+      </a>
+      <a href="#how" class="btn-secondary">See how it works ↓</a>
+    </div>
+
+    <!-- Terminal -->
+    <div class="terminal">
+      <div class="terminal-bar">
+        <div class="dot dot-red"></div>
+        <div class="dot dot-yellow"></div>
+        <div class="dot dot-green"></div>
+        <span class="terminal-title">bugbot — zsh</span>
+      </div>
+      <div class="terminal-body">
+        <span class="t-bar"><span class="t-prompt">$</span> <span class="t-cmd">npx bugbot https://myapp.com --provider claude-cli</span></span>
+        <span class="t-bar t-dim">  BugBot v1.0.0 · Autonomous AI QA Agent</span>
+        <span class="t-sep"></span>
+        <span class="t-bar"><span class="t-info">▶</span> Launching Playwright browser...</span>
+        <span class="t-bar"><span class="t-info">▶</span> Starting BFS crawl (max-depth: 5, max-steps: 20)</span>
+        <span class="t-bar t-dim">  [1/20] https://myapp.com → analyzing...</span>
+        <span class="t-bar t-dim">  [2/20] https://myapp.com/dashboard → analyzing...</span>
+        <span class="t-bar t-dim">  [3/20] https://myapp.com/settings → analyzing...</span>
+        <span class="t-bar t-warn">  ⚠  BUG-001 [Critical] Form submits with empty required fields</span>
+        <span class="t-bar t-warn">  ⚠  BUG-002 [High] 404 link: /docs/getting-started</span>
+        <span class="t-bar t-warn">  ⚠  BUG-003 [Medium] Missing aria-label on icon buttons</span>
+        <span class="t-sep"></span>
+        <span class="t-bar t-ok">✔  Scan complete: 8 pages · 12 bugs found · $0.00</span>
+        <span class="t-bar t-ok">✔  Report saved → bugbot-report-20260329/report.html</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-strip">
+  <div class="stat-item">
+    <div class="stat-num">17<span> bugs</span></div>
+    <div class="stat-label">Found on Excalidraw in one run</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">$<span>0.00</span></div>
+    <div class="stat-label">Cost with Claude CLI provider</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">2.5<span>min</span></div>
+    <div class="stat-label">Average scan time</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">5<span> LLMs</span></div>
+    <div class="stat-label">Claude, GPT-4o, local CLI...</div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="container">
+    <div class="section-label">How it works</div>
+    <h2 class="section-title">Three steps from URL to bug report</h2>
+    <p class="section-sub">BugBot combines browser automation with LLM intelligence to find the bugs you'd miss in code review.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num" data-num="1">Crawl</div>
+        <div class="step-icon">🕷️</div>
+        <h3>Smart BFS crawl</h3>
+        <p>Playwright navigates your app like a real user — clicking, filling forms, following links. DOM-state-aware BFS handles SPAs and avoids infinite loops.</p>
+      </div>
+      <div class="step">
+        <div class="step-num" data-num="2">Analyze</div>
+        <div class="step-icon">🤖</div>
+        <h3>Dual LLM analysis</h3>
+        <p>LLM #1 analyzes each page with DOM snapshot + screenshots and finds bugs. LLM #2 plans the next navigation action. Evidence screenshots captured for every critical finding.</p>
+      </div>
+      <div class="step">
+        <div class="step-num" data-num="3">Report</div>
+        <div class="step-icon">📋</div>
+        <h3>Beautiful reports</h3>
+        <p>Self-contained HTML report with embedded screenshots, severity-coded bug cards, console logs, and reproduction steps. Open anywhere — no server needed.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BUG DEMO -->
+<section class="bugs-section">
+  <div class="container">
+    <div class="section-label">Real output</div>
+    <h2 class="section-title">What the report looks like</h2>
+    <p class="section-sub">Every bug card includes severity rating, affected element, description, and evidence screenshot.</p>
+
+    <div class="report-preview" style="margin-top: 3rem;">
+      <div class="report-topbar">
+        <span class="report-topbar-logo">🐛 BugBot</span>
+        <span class="report-topbar-url">https://myapp.com · 8 pages · 12 bugs</span>
+        <span class="bug-count-chip">12 bugs</span>
+      </div>
+      <div class="report-meta">
+        <div class="meta-item"><div class="meta-val" style="color:var(--red)">3</div><div class="meta-lbl">Critical</div></div>
+        <div class="meta-item"><div class="meta-val" style="color:var(--orange)">4</div><div class="meta-lbl">High</div></div>
+        <div class="meta-item"><div class="meta-val" style="color:var(--yellow)">3</div><div class="meta-lbl">Medium</div></div>
+        <div class="meta-item"><div class="meta-val" style="color:var(--indigo2)">2</div><div class="meta-lbl">Low</div></div>
+        <div class="meta-item"><div class="meta-val">2m 34s</div><div class="meta-lbl">Duration</div></div>
+        <div class="meta-item"><div class="meta-val" style="color:var(--terminal-green)">$0.00</div><div class="meta-lbl">Cost</div></div>
+      </div>
+      <div class="report-body">
+        <div class="bug-card">
+          <span class="bug-severity sev-critical">Critical</span>
+          <div>
+            <div class="bug-id">BUG-001 · Functional</div>
+            <div class="bug-title">Form submits with empty required fields — no validation</div>
+            <div class="bug-desc">The contact form submits successfully with all fields empty, sending a blank record to the database. No client-side or server-side validation present.</div>
+          </div>
+        </div>
+        <div class="bug-card">
+          <span class="bug-severity sev-high">High</span>
+          <div>
+            <div class="bug-id">BUG-002 · Functional</div>
+            <div class="bug-title">Navigation link returns 404: /docs/getting-started</div>
+            <div class="bug-desc">The "Get Started" link in the top navigation returns a 404 error. The route exists in the sitemap but the page has not been created.</div>
+          </div>
+        </div>
+        <div class="bug-card">
+          <span class="bug-severity sev-high">High</span>
+          <div>
+            <div class="bug-id">BUG-003 · Performance</div>
+            <div class="bug-title">Dashboard takes 8.4s to load — no skeleton or loading state</div>
+            <div class="bug-desc">The /dashboard route blocks rendering for 8.4 seconds with no loading indicator. Users see a blank white screen during this time.</div>
+          </div>
+        </div>
+        <div class="bug-card">
+          <span class="bug-severity sev-medium">Medium</span>
+          <div>
+            <div class="bug-id">BUG-004 · Accessibility</div>
+            <div class="bug-title">Icon buttons missing aria-label — screen reader unusable</div>
+            <div class="bug-desc">7 icon-only buttons in the toolbar have no aria-label or title attribute. Screen readers will announce them as unlabeled buttons.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="section-label">Features</div>
+    <h2 class="section-title">Everything a QA engineer<br>would check</h2>
+    <p class="section-sub">BugBot looks for the same issues a senior QA engineer would file — across every page of your app.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">🧭</div>
+        <h3>DOM-state BFS crawl</h3>
+        <p>Breadth-first crawl with state hashing handles SPAs, modals, and client-side navigation. Detects when >30% of interactive elements change and treats it as a new state.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📸</div>
+        <h3>Evidence screenshots</h3>
+        <p>Screenshots captured immediately when a Critical or High bug is found. Embedded as base64 in the self-contained HTML report — no external files needed.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔌</div>
+        <h3>Multiple LLM providers</h3>
+        <p>Use <code>--provider claude</code>, <code>openai</code>, or <code>claude-cli</code> (free, uses your existing Claude Code auth). Hot-swap providers without changing your workflow.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💰</div>
+        <h3>Cost guard</h3>
+        <p>Set <code>--max-cost 1.00</code> and BugBot aborts with a partial report when the budget is hit. Know exactly what you'll spend before every run.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🍪</div>
+        <h3>Cookie auth support</h3>
+        <p>Pass a Netscape cookie file with <code>--cookies session.txt</code> and BugBot scans behind auth walls — dashboards, admin panels, logged-in flows.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚙️</div>
+        <h3>CI/CD ready</h3>
+        <p>Clean exit codes: 0 = no bugs, 1 = bugs found, 2 = tool error. Drop it into any pipeline as a quality gate. Works with GitHub Actions, CircleCI, GitLab CI.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🎯</div>
+        <h3>Smart locator chain</h3>
+        <p>Tries role → test-id → text → CSS in order before falling back. Handles dynamic class names and obfuscated selectors that break traditional E2E tests.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔍</div>
+        <h3>5 bug categories</h3>
+        <p>Detects Visual, Functional, Performance, Accessibility, and UX issues. Each finding includes severity (Critical/High/Medium/Low), affected element, and repro steps.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>Beautiful HTML reports</h3>
+        <p>Self-contained report.html with dark topbar, severity-colored cards, console log inspector, and embedded screenshots. Open it in any browser, share it with anyone.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing" style="background: var(--bg2);">
+  <div class="container">
+    <div class="section-label">Pricing</div>
+    <h2 class="section-title">Simple, honest pricing</h2>
+    <p class="section-sub">Open source tool — you pay for the LLM API calls you make. Or use Claude CLI for $0.00.</p>
+
+    <div class="pricing-grid">
+      <div class="pricing-card">
+        <div class="pricing-name">Free (Claude CLI)</div>
+        <div class="pricing-price" style="color: var(--terminal-green)"><sup>$</sup>0<sub>/run</sub></div>
+        <div class="pricing-desc">Use your existing Claude Code authentication. No API key needed, no credit card.</div>
+        <ul class="pricing-features">
+          <li>Full BFS crawl, all pages</li>
+          <li>DOM + console log analysis</li>
+          <li>HTML + markdown reports</li>
+          <li>Cookie auth support</li>
+          <li class="dim">No screenshots (text-only)</li>
+          <li class="dim">Claude CLI must be installed</li>
+        </ul>
+        <a href="https://github.com/mkurecka/bugbot" class="btn-pricing btn-pricing-secondary">Get started free →</a>
+      </div>
+
+      <div class="pricing-card featured">
+        <div class="pricing-badge">Recommended</div>
+        <div class="pricing-name">Claude API</div>
+        <div class="pricing-price">~$<sup></sup>0.20<sub>/run</sub></div>
+        <div class="pricing-desc">Full power with Claude Sonnet for analysis and Haiku for navigation. Evidence screenshots on every critical bug.</div>
+        <ul class="pricing-features">
+          <li>Everything in Free</li>
+          <li>Evidence screenshots</li>
+          <li>Faster analysis</li>
+          <li>claude-sonnet + claude-haiku</li>
+          <li>--max-cost budget guard</li>
+          <li>ANTHROPIC_API_KEY required</li>
+        </ul>
+        <a href="https://github.com/mkurecka/bugbot" class="btn-pricing btn-pricing-primary">Get started →</a>
+      </div>
+
+      <div class="pricing-card">
+        <div class="pricing-name">OpenAI</div>
+        <div class="pricing-price">~$<sup></sup>0.30<sub>/run</sub></div>
+        <div class="pricing-desc">GPT-4o for analysis, GPT-4o-mini for navigation. Same output format as Claude.</div>
+        <ul class="pricing-features">
+          <li>Everything in Free</li>
+          <li>Evidence screenshots</li>
+          <li>GPT-4o + GPT-4o-mini</li>
+          <li>--max-cost budget guard</li>
+          <li>OPENAI_API_KEY required</li>
+          <li class="dim">Slightly higher cost</li>
+        </ul>
+        <a href="https://github.com/mkurecka/bugbot" class="btn-pricing btn-pricing-secondary">Get started →</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="container">
+    <div class="cta-box">
+      <h2>Start finding bugs in<br><span style="background: linear-gradient(135deg, var(--indigo2), #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">one command</span></h2>
+      <p>No config files. No test suites to write. No CI setup required.<br>Point it at a URL and get a bug report in minutes.</p>
+
+      <div style="display:flex; justify-content:center; margin-bottom: 2rem;">
+        <div class="cta-command">
+          <span class="prompt">$</span>
+          <span class="cmd-text">npx bugbot https://your-app.com</span>
+          <button class="copy-btn" onclick="navigator.clipboard.writeText('npx bugbot https://your-app.com'); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy',2000)">Copy</button>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+        <a href="https://github.com/mkurecka/bugbot" class="btn-primary">
+          <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.746 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          View on GitHub
+        </a>
+        <a href="#how" class="btn-secondary">Learn more ↓</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p style="margin-bottom: 1rem;">
+    <a href="https://github.com/mkurecka/bugbot">GitHub</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/mkurecka/bugbot/issues">Report an issue</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/mkurecka/bugbot/blob/main/LICENSE">MIT License</a>
+  </p>
+  <p>Built with ❤️ and Claude Code · Open source forever</p>
+</footer>
+
+</body>
+</html>
